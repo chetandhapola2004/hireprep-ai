@@ -2,6 +2,16 @@ import { useContext, useEffect } from "react";
 import { AuthContext } from "../auth.context";
 import { login, register, logout, getMe } from "../services/auth.api";
 
+function getErrorMessage(err, fallback) {
+    if (err?.response?.data?.message) {
+        return err.response.data.message
+    }
+    if (!err?.response) {
+        return "Unable to reach the server. Please make sure the backend is running."
+    }
+    return fallback
+}
+
 export const useAuth = () => {
 
     const context = useContext(AuthContext)
@@ -9,39 +19,31 @@ export const useAuth = () => {
 
 
     const handleLogin = async ({ email, password }) => {
-    setLoading(true)
-    try {
-        const data = await login({ email, password })
-        setUser(data.user)
-        return { success: true }
-    } 
-    catch (err) {
-        return { success: false, message: err?.response?.data?.message || "Login failed" }
+        try {
+            const data = await login({ email, password })
+            setUser(data.user)
+            return { success: true }
+        } catch (err) {
+            return { success: false, message: getErrorMessage(err, "Login failed") }
+        }
     }
-       finally {
-        setLoading(false)
-    }
-}
 
-const handleRegister = async ({ username, email, password }) => {
-    setLoading(true)
-    try {
-        const data = await register({ username, email, password })
-        return { success: true, message: data.message }
-    } catch (err) {
-        return { success: false, message: err?.response?.data?.message || "Registration failed" }
-    } finally {
-        setLoading(false)
+    const handleRegister = async ({ username, email, password }) => {
+        try {
+            const data = await register({ username, email, password })
+            return { success: true, message: data.message }
+        } catch (err) {
+            return { success: false, message: getErrorMessage(err, "Registration failed") }
+        }
     }
-}
 
     const handleLogout = async () => {
         setLoading(true)
         try {
-            const data = await logout()
+            await logout()
             setUser(null)
-        } catch (err) {
-
+        } catch {
+            setUser(null)
         } finally {
             setLoading(false)
         }
@@ -51,10 +53,13 @@ const handleRegister = async ({ username, email, password }) => {
 
         const getAndSetUser = async () => {
             try {
-
                 const data = await getMe()
-                setUser(data.user)
-            } catch (err) { } finally {
+                if (data?.user) {
+                    setUser(data.user)
+                }
+            } catch {
+                // User is not authenticated
+            } finally {
                 setLoading(false)
             }
         }
